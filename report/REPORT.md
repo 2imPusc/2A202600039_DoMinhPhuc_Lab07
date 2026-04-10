@@ -135,16 +135,16 @@ class ParentChildChunker:
 
 ### So Sánh: Strategy của tôi vs Baseline
 
-| Tài liệu        | Strategy                        | Chunk Count | Avg Length | Retrieval Quality?                                  |
-| --------------- | ------------------------------- | ----------- | ---------- | --------------------------------------------------- |
-| Bo-luat-hinh-su | SentenceChunker (best baseline) | 671         | 835        | 1/10 — chunk bị cắt ngang Điều, Agent thiếu context |
-| Bo-luat-hinh-su | **ParentChildChunker **         | ~426        | ~1,300     | **2/10** — giữ nguyên Điều, Q3 đạt điểm tuyệt đối   |
+| Tài liệu        | Strategy                        | Chunk Count | Avg Length | Retrieval Quality?                                      |
+| --------------- | ------------------------------- | ----------- | ---------- | ------------------------------------------------------- |
+| Bo-luat-hinh-su | SentenceChunker (best baseline) | 671         | 835        | Thấp — chunk bị cắt ngang Điều, Agent thiếu context     |
+| Bo-luat-hinh-su | **ParentChildChunker**          | ~426        | ~1,300     | **7.3/10** — giữ nguyên Điều, cosine similarity cao hơn |
 
 ### So Sánh Với Thành Viên Khác
 
 | Thành viên         | Strategy                         | Retrieval Score (/10) | Điểm mạnh                                                                         | Điểm yếu                                                                     |
 | ------------------ | -------------------------------- | --------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Tôi (Đỗ Minh Phúc) | ParentChildChunker               | 7.3                   | Giữ nguyên Điều luật, context trọn vẹn                                            | Chunk lớn (~1300 chars), embedding EN yếu tiếng Việt                         |
+| **_Đỗ Minh Phúc_** | **_ParentChildChunker_**         | 7.3                   | Giữ nguyên Điều luật, context trọn vẹn                                            | Chunk lớn (~1300 chars), embedding EN yếu tiếng Việt                         |
 | Nguyễn Khánh Nam   | RecursiveChunker, chunk_size=200 | 6.7                   | Chunk nhỏ tăng độ chính xác truy xuất, giảm nhiễu, phù hợp dữ liệu có cấu trúc rõ | Chunk size 200 dễ mất ngữ cảnh, tăng số lượng chunk tốn tài nguyên retrieval |
 | Nguyễn Minh Hiếu   | SentenceChunker                  | 4.5                   | Chia đúng theo câu, ngữ nghĩa rõ ràng, dễ hiểu với embedding model                | Mất context nếu thông tin nằm ở nhiều câu liên tiếp, chunk size không đều    |
 | Lê Tú Nam          | RecursiveChunker                 | 4.2                   | Giữ ngữ cảnh tốt, chia theo cấu trúc văn bản, giảm cắt giữa câu                   | Phức tạp hơn khi triển khai, chunk không đều kích thước                      |
@@ -153,7 +153,7 @@ class ParentChildChunker:
 
 **Strategy nào tốt nhất cho domain này? Tại sao?**
 
-> ParentChildChunker (7.3) và RecursiveChunker với chunk_size=200 (Quân: 7, Khánh Nam: 6) cho kết quả tốt nhất. Với domain luật hình sự, việc giữ nguyên ngữ cảnh Điều/khoản là yếu tố quyết định — ParentChildChunker làm tốt nhờ embed child nhưng trả về parent trọn vẹn, còn RecursiveChunker chunk_size nhỏ giúp tăng precision khi match. Các strategy cắt cơ học (FixedSize, Sentence) đều dưới 4.5 vì phá vỡ cấu trúc pháp lý.
+> ParentChildChunker (7.3) và RecursiveChunker với chunk_size=200 (Quân: 7.2, Khánh Nam: 6.7) cho kết quả tốt nhất. Với domain luật hình sự, việc giữ nguyên ngữ cảnh Điều/khoản là yếu tố quyết định — ParentChildChunker làm tốt nhờ embed child nhưng trả về parent trọn vẹn, còn RecursiveChunker chunk_size nhỏ giúp tăng precision khi match. Các strategy cắt cơ học (FixedSize, Sentence) đều dưới 4.5 vì phá vỡ cấu trúc pháp lý.
 
 ---
 
@@ -294,15 +294,11 @@ Strategy: **ParentChildChunker (Custom)** | Embedding: **all-MiniLM-L6-v2**
 
 **Điều hay nhất tôi học được từ thành viên khác trong nhóm:**
 
-<!-- TODO: Điền sau buổi demo nhóm -->
-
-> _Viết 2-3 câu sau khi so sánh kết quả với các thành viên._
+> Hiện tại với phần dữ liệu pháp luật của nhóm có thể sử dụng RecursiveChunker với chunk size 200 như phần thực hiện của anh Khánh Nam cho kết quả rất tốt mà cũng tối ưu về bộ nhớ. Do phần dữ liệu thu thập về theo dạng markdown đã có cấu trúc phân cấp chính xác (vì là văn bản pháp luật phát hành). Tuy nhiên cần lưu ý về kích thước chunksize cũng sẽ ảnh hưởng đến chất lượng của retrive cho LLM xử lý, sau khi nhóm thử chạy thêm các size chunks khác nhau thì thấy 200 kí tự đang trả về cosine với gold answer tốt hơn hầu hết với
 
 **Điều hay nhất tôi học được từ nhóm khác (qua demo):**
 
-<!-- TODO: Điền sau buổi demo lớp -->
-
-> _Viết 2-3 câu sau khi xem demo nhóm khác._
+> Sau khi xem demo của nhóm khác có sử dụng bộ IR metrics (Precision@k, Recall@k, MAP@5, MRR, NDCG) để đánh giá retrieval — chuyên nghiệp hơn cách chấm cosine đơn thuần của nhóm. Tuy nhiên, kết quả các chunking strategy của họ gần như tương đương nhau cho thấy: khi embedding model là hằng số, chunking chỉ tạo khác biệt biên (marginal). Bài học rút ra là cần **nâng cấp embedding model** (multilingual, fine-tuned) cũng mang lại cải thiện lớn hơn so với chỉ tối ưu chunking.
 
 **Nếu làm lại, tôi sẽ thay đổi gì trong data strategy?**
 
@@ -312,14 +308,14 @@ Strategy: **ParentChildChunker (Custom)** | Embedding: **all-MiniLM-L6-v2**
 
 ## Tự Đánh Giá
 
-| Tiêu chí                    | Loại    | Điểm tự đánh giá             |
-| --------------------------- | ------- | ---------------------------- |
-| Warm-up                     | Cá nhân | 5 / 5                        |
-| Document selection          | Nhóm    | 10 / 10                      |
-| Chunking strategy           | Nhóm    | 12 / 15                      |
-| My approach                 | Cá nhân | 9 / 10                       |
-| Similarity predictions      | Cá nhân | 5 / 5                        |
-| Results                     | Cá nhân | 10 / 10                      |
-| Core implementation (tests) | Cá nhân | 30 / 30                      |
-| Demo                        | Nhóm    | / 5                          |
-| **Tổng**                    |         | **81 / 90** (chưa tính Demo) |
+| Tiêu chí                    | Loại    | Điểm tự đánh giá |
+| --------------------------- | ------- | ---------------- |
+| Warm-up                     | Cá nhân | 5 / 5            |
+| Document selection          | Nhóm    | 10 / 10          |
+| Chunking strategy           | Nhóm    | 12 / 15          |
+| My approach                 | Cá nhân | 10 / 10          |
+| Similarity predictions      | Cá nhân | 5 / 5            |
+| Results                     | Cá nhân | 10 / 10          |
+| Core implementation (tests) | Cá nhân | 30 / 30          |
+| Demo                        | Nhóm    | 0 / 5            |
+| **Tổng**                    |         | **82 / 90**      |
